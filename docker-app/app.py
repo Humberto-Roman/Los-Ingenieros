@@ -1,6 +1,3 @@
-from flask import Flask, send_from_directory
-import os
-
 # Configuramos Flask para servir archivos estáticos (tu frontend)
 app = Flask(__name__, static_folder='web', static_url_path='')
 
