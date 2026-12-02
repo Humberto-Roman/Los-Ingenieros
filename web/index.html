@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plataforma de Vinculación | Los Ingenieros</title>
+    
+    <!-- Librerías de Mapas -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+    <!-- Estilos propios -->
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <header>
+        <div>
+            <h1>Plataforma de Vinculación</h1>
+            <p>Equipo: Los Ingenieros</p>
+        </div>
+        <div id="header-actions">
+            <button class="btn btn-outline" id="btn-header-reg" onclick="abrirRegistro()">Registrarse</button>
+            <button class="btn btn-primary" id="btn-header-login" onclick="abrirLogin()">Iniciar Sesión</button>
+            <div class="user-info" id="user-info">
+                <button class="btn btn-secondary" onclick="irAlInicio()" style="font-size:12px; padding:6px 12px;">Inicio</button>
+                <button class="btn btn-primary" onclick="irAlPanel()" style="font-size:12px; padding:6px 12px;">Mi Panel</button>
+                <div style="display:flex; align-items:center; gap:8px; margin-left:10px;">
+                    <img id="header-avatar" class="header-avatar" src="" alt="Avatar">
+                    <span style="font-size:14px;"><strong id="lbl-user-name"></strong></span>
+                </div>
+                <button class="btn btn-outline" onclick="cerrarSesion()">Salir</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- VISTA PÚBLICA -->
+    <div class="container" id="vista-publica">
+        <div class="tabs" style="margin-bottom: 15px;">
+            <button class="tab-btn active" id="tab-publico-vacantes" onclick="cambiarVistaPublica('vacantes')">Buscar Vacantes</button>
+            <button class="tab-btn" id="tab-publico-candidatos" onclick="cambiarVistaPublica('candidatos')">Buscar Candidatos</button>
+        </div>
+
+        <div id="filtros-vacantes" class="filtros-bar">
+            <input type="text" id="filtro-v-loc" placeholder="📍 Localidad (Ej. Culiacán)" list="lista-localidades" oninput="cargarVistaPublica()">
+            <datalist id="lista-localidades">
+                <option value="Los Mochis, Sinaloa"></option>
+                <option value="Culiacán, Sinaloa"></option>
+                <option value="Mazatlán, Sinaloa"></option>
+                <option value="Guasave, Sinaloa"></option>
+                <option value="Remoto"></option>
+            </datalist>
+
+            <select id="filtro-v-horario" onchange="cargarVistaPublica()">
+                <option value="">🕒 Todos los horarios...</option>
+                <option value="tiempo completo">Tiempo Completo</option>
+                <option value="medio tiempo">Medio Tiempo</option>
+            </select>
+            
+            <div class="multi-select-container" id="multi-v-hab">
+                <div class="multi-select-header" onclick="toggleMultiSelect('dropdown-v-hab')">
+                    <span id="label-v-hab">💻 Habilidades Requeridas...</span>
+                    <span>▼</span>
+                </div>
+                <div class="multi-select-dropdown" id="dropdown-v-hab"></div>
+            </div>
+        </div>
+        
+        <div id="controles-mapa" style="text-align: right; margin-bottom: 20px;">
+            <button class="btn btn-secondary" id="btn-toggle-mapa" onclick="toggleVistaMapa()">🗺️ Ver en Mapa</button>
+        </div>
+
+        <div id="filtros-candidatos" class="filtros-bar" style="display:none;">
+            <select id="filtro-c-carrera" onchange="alCambiarCarreraCandidato()">
+                <option value="">🎓 Todas las carreras...</option>
+                <option value="Ingeniería en Software">Ingeniería en Software</option>
+                <option value="Ingeniería en Sistemas">Ingeniería en Sistemas</option>
+                <option value="Licenciatura en Ciencias de la Computación">Licenciatura en Ciencias de la Computación</option>
+                <option value="Ingeniería Industrial">Ingeniería Industrial</option>
+                <option value="Ingeniería Mecánica">Ingeniería Mecánica</option>
+                <option value="Ingeniería Eléctrica">Ingeniería Eléctrica</option>
+            </select>
+
+            <div class="multi-select-container" id="multi-c-hab">
+                <div class="multi-select-header" onclick="toggleMultiSelect('dropdown-c-hab')">
+                    <span id="label-c-hab">💻 Habilidades del Candidato...</span>
+                    <span>▼</span>
+                </div>
+                <div class="multi-select-dropdown" id="dropdown-c-hab"></div>
+            </div>
+
+            <label class="filtro-check-box" title="Mostrar únicamente candidatos con Currículum subido">
+                <input type="checkbox" id="filtro-c-cv" onchange="cargarVistaPublica()">
+                📄 Solo con CV
+            </label>
+        </div>
+
+        <div id="mapa-container" style="display: none; margin-bottom: 20px;">
+            <div id="mapa-canvas" style="width: 100%; height: 450px; border-radius: 10px; border: 2px solid #ddd; z-index: 1;"></div>
+            <p style="text-align:center; font-size:12px; color:#888; margin-top:5px;">Nota: Las vacantes marcadas como "Remoto" no se muestran en el mapa.</p>
+        </div>
+
+        <div id="resultados-publicos"></div>
+    </div>
+
+    <!-- VISTA DASHBOARD -->
+    <div class="container" id="vista-dashboard" style="display:none;">
+        <h2>Panel de Control</h2>
+        
+        <!-- DASHBOARD ESTUDIANTE -->
+        <div id="dash-estudiante" style="display:none;">
+            <div class="tabs" style="margin-top: 20px;">
+                <button class="tab-btn active" onclick="cambiarVistaDash('mis-postulaciones')">Postulaciones</button>
+                <button class="tab-btn" onclick="cambiarVistaDash('mi-perfil')">Mi Perfil</button>
+                <button class="tab-btn" onclick="cambiarVistaDash('mis-proyectos')">Mis Proyectos</button>
+            </div>
+            
+            <div id="dash-mis-postulaciones">
+                <p style="color:#666; font-size:14px; margin-bottom:15px;">Estatus en tiempo real de tus aplicaciones a vacantes.</p>
+                <div id="lista-postulaciones-estudiante"></div>
+            </div>
+
+            <div id="dash-mi-perfil" style="display:none;">
+                <div id="perfil-view">
+                    <div class="tarjeta">
+                        <div class="avatar-container">
+                            <img src="" id="view-avatar" class="avatar-img" alt="Avatar">
+                            <div>
+                                <h3 style="margin:0; border:none; padding:0;" id="view-nombre"></h3>
+                                <p style="margin:5px 0 2px 0; color:var(--aws-blue); font-weight:bold;" id="view-carrera"></p>
+                                <p style="margin:0; color:#666; font-size:13px;" id="view-facultad"></p>
+                            </div>
+                        </div>
+                        <p style="font-style: italic; color: #555; background: #f9f9f9; padding: 10px; border-radius: 5px;" id="view-bio">Sin descripción aún.</p>
+                        
+                        <div style="display:flex; gap: 20px; flex-wrap:wrap; margin-top:15px;">
+                            <div style="flex:1; min-width:200px;">
+                                <p><strong>Estatus Académico:</strong> <br><span id="view-status"></span></p>
+                                <div id="view-horario-container" style="margin-top: 10px; background: #f9f9f9; padding: 15px; border-radius: 5px; border-left: 4px solid var(--aws-blue);">
+                                    <strong>Disponibilidad:</strong><br>
+                                    <span id="view-horario" style="font-size: 13px; line-height: 1.6;"></span>
+                                </div>
+                            </div>
+                            <div style="flex:1; min-width:200px;" id="view-contacto-container">
+                                <p><strong>Contacto:</strong></p>
+                                <div id="view-contactos-lista"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tarjeta">
+                        <h3>Habilidades y Experiencia</h3>
+                        <div id="view-habilidades"></div>
+                    </div>
+                    <div class="tarjeta">
+                        <h3>Currículum Vitae (CV)</h3>
+                        <p id="view-cv-status">Aún no has subido tu CV.</p>
+                        <button class="btn btn-secondary" onclick="verMiCV()" id="btn-ver-mi-cv" style="display:none; margin-top:10px;">Ver mi CV actual</button>
+                    </div>
+                    <button class="btn btn-primary" onclick="toggleEditarPerfil(true)" style="width: 100%; margin-top: 10px;">Editar mi Perfil</button>
+                </div>
+
+                <div id="perfil-edit" style="display:none;">
+                    <div class="tarjeta">
+                        <h3>Editar Información Personal y Académica</h3>
+                        <div class="form-group">
+                            <label>Foto de Perfil (Opcional):</label>
+                            <div style="display:flex; align-items:center; gap:15px;">
+                                <img id="preview-edit-avatar" src="" class="avatar-img" style="width:65px; height:65px;" alt="Vista previa">
+                                <div style="flex:1;">
+                                    <input type="file" id="file-avatar" accept="image/*" onchange="subirAvatar(event)">
+                                    <p id="msg-avatar-upload" style="font-size:11px; color:#888; margin:4px 0 0 0;">Se comprimirá automáticamente al subirla.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Sobre mí (Breve descripción):</label>
+                            <textarea id="edit-bio" rows="2" placeholder="Ej. Estudiante apasionado por mi carrera..."></textarea>
+                        </div>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <div class="form-group" style="flex:1; min-width:200px;">
+                                <label>Facultad / Unidad Académica:</label>
+                                <input type="text" id="edit-facultad" list="lista-facultades" placeholder="Ej. Facultad de Ingeniería Mochis">
+                                <datalist id="lista-facultades">
+                                    <option value="Facultad de Ingeniería Mochis (FIM - UAS)"></option>
+                                    <option value="Facultad de Ingeniería Culiacán (FIC - UAS)"></option>
+                                    <option value="Facultad de Informática Culiacán (FIC - UAS)"></option>
+                                    <option value="Facultad de Ingeniería Mazatlán (FIMAZ - UAS)"></option>
+                                    <option value="Facultad de Ciencias Físico-Matemáticas (UAS)"></option>
+                                    <option value="Escuela de Ciencias Económico Administrativas Guasave (UAS)"></option>
+                                </datalist>
+                            </div>
+                            <div class="form-group" style="flex:1; min-width:200px;">
+                                <label>Carrera:</label>
+                                <select id="edit-carrera" onchange="actualizarSugerenciasSkillPerfil()">
+                                    <option value="">Selecciona tu carrera...</option>
+                                    <option value="Ingeniería en Software">Ingeniería en Software</option>
+                                    <option value="Ingeniería en Sistemas">Ingeniería en Sistemas</option>
+                                    <option value="Licenciatura en Ciencias de la Computación">Licenciatura en Ciencias de la Computación</option>
+                                    <option value="Ingeniería Industrial">Ingeniería Industrial</option>
+                                    <option value="Ingeniería Mecánica">Ingeniería Mecánica</option>
+                                    <option value="Ingeniería Eléctrica">Ingeniería Eléctrica</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Estatus Académico:</label>
+                            <select id="edit-status" onchange="toggleHorarioInput()">
+                                <option value="cursando">Cursando la universidad</option>
+                                <option value="practicas">Solo faltan prácticas profesionales</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="grupo-horario">
+                            <label>Disponibilidad Horaria (La hora de término debe ser posterior a la de inicio):</label>
+                            <div id="horarios-container"></div>
+                        </div>
+                    </div>
+
+                    <div class="tarjeta">
+                        <h3>Información de Contacto</h3>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <div class="form-group" style="flex:1; min-width:180px;">
+                                <label>Teléfono:</label>
+                                <input type="tel" id="edit-telefono" placeholder="Ej. 6681234567">
+                            </div>
+                            <div class="form-group" style="flex:1; min-width:180px;">
+                                <label>Correo Electrónico:</label>
+                                <input type="email" id="edit-correo" placeholder="Ej. correo@uas.edu.mx">
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <div class="form-group" style="flex:1; min-width:180px;">
+                                <label>LinkedIn (URL):</label>
+                                <input type="url" id="edit-linkedin" placeholder="https://linkedin.com/in/tu-perfil">
+                            </div>
+                            <div class="form-group" style="flex:1; min-width:180px;">
+                                <label>GitHub / Portafolio (URL):</label>
+                                <input type="url" id="edit-github" placeholder="https://github.com/tu-usuario">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tarjeta">
+                        <h3>Gestionar Habilidades</h3>
+                        <div style="display:flex; gap:10px; align-items:flex-end; margin-bottom:15px;">
+                            <div class="form-group" style="flex:1; margin:0;">
+                                <label>Habilidad / Herramienta (Sugeridas según tu carrera):</label>
+                                <input type="text" id="select-skill" list="lista-skills-perfil" placeholder="Selecciona o escribe una habilidad...">
+                                <datalist id="lista-skills-perfil"></datalist>
+                            </div>
+                            <div class="form-group" style="flex:0.5; margin:0;">
+                                <label>Años:</label>
+                                <input type="number" id="input-exp" min="0" step="0.5" placeholder="Ej. 2">
+                            </div>
+                            <button class="btn btn-secondary" onclick="agregarHabilidadTemp()" style="height: 40px;">Añadir</button>
+                        </div>
+                        <div id="lista-habilidades-temp" style="background: #f9f9f9; padding: 15px; border-radius: 5px; border: 1px dashed #ccc;"></div>
+                    </div>
+
+                    <div class="tarjeta">
+                        <h3>Actualizar Currículum (PDF)</h3>
+                        <p style="font-size:12px; color:#888;">Tamaño máximo: 2MB</p>
+                        <input type="file" id="file-cv" accept=".pdf" onchange="subirCV(event)" style="margin-bottom: 10px;">
+                        <p id="status-cv" style="color:var(--aws-green); font-weight:bold; font-size: 13px;"></p>
+                    </div>
+                    <div style="display: flex; gap: 10px;">
+                        <button class="btn btn-primary" onclick="guardarPerfilCompleto()" style="flex: 1;">Guardar Cambios</button>
+                        <button class="btn" onclick="toggleEditarPerfil(false)" style="flex: 1; background:#ccc; color:#333;">Cancelar</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="dash-mis-proyectos" style="display:none;">
+                <div class="tarjeta">
+                    <h3>Agregar Proyecto al Portafolio</h3>
+                    <p style="font-size:13px; color:#666; margin-bottom:15px;">Muestra a las empresas el funcionamiento real de tus proyectos con un video demostrativo (pausado por defecto) y/o su documentación técnica en PDF.</p>
+                    <div class="form-group">
+                        <label>Título del Proyecto *</label>
+                        <input type="text" id="proj-titulo" placeholder="Ej. Sistema Automatizado de Riego con IoT / ERP en Angular">
+                    </div>
+                    <div class="form-group">
+                        <label>Descripción y Tecnologías Utilizadas *</label>
+                        <textarea id="proj-desc" rows="3" placeholder="Explica qué problema resuelve, qué herramientas utilizaste y cuál fue tu rol..."></textarea>
+                    </div>
+                    <div style="display:flex; gap:15px; flex-wrap:wrap;">
+                        <div class="form-group" style="flex:1; min-width:240px;">
+                            <label>Enlace de Video Demostrativo (YouTube o MP4):</label>
+                            <input type="url" id="proj-video" placeholder="Ej. https://www.youtube.com/watch?v=...">
+                            <p style="font-size:11px; color:#888; margin:4px 0 0 0;">Se mostrará en pausa hasta que el reclutador dé clic.</p>
+                        </div>
+                        <div class="form-group" style="flex:1; min-width:240px;">
+                            <label>Documentación o Reporte Técnico (PDF máx. 2MB):</label>
+                            <input type="file" id="proj-pdf" accept=".pdf" onchange="cargarPDFProyectoTemp(event)">
+                            <p id="status-proj-pdf" style="font-size:11px; color:#888; margin:4px 0 0 0;">Opcional: Sube el manual o reporte en PDF.</p>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" onclick="agregarProyectoEstudiante()" style="width:100%;">+ Publicar Proyecto en mi Perfil</button>
+                </div>
+
+                <div class="tarjeta">
+                    <h3>Mis Proyectos Publicados</h3>
+                    <div id="lista-mis-proyectos"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- DASHBOARD EMPRESA -->
+        <div id="dash-empresa" style="display:none;">
+            <div class="tabs" style="margin-top: 20px;">
+                <button class="tab-btn active" onclick="cambiarVistaEmpresa('mis-vacantes')">Mis Vacantes</button>
+                <button class="tab-btn" onclick="cambiarVistaEmpresa('crear-vacante')">Publicar Vacante</button>
+                <button class="tab-btn" onclick="cambiarVistaEmpresa('postulaciones')">Candidatos Postulados</button>
+            </div>
+
+            <div id="empresa-mis-vacantes">
+                <div id="lista-vacantes-empresa"></div>
+            </div>
+
+            <div id="empresa-crear-vacante" style="display:none;">
+                <div class="tarjeta">
+                    <h3>Crear Nueva Vacante</h3>
+                    <div class="form-group">
+                        <label>Título del Puesto *</label>
+                        <input type="text" id="nueva-v-puesto" placeholder="Ej. Analista de Calidad Jr">
+                    </div>
+                    <div class="form-group">
+                        <label>Descripción del Puesto *</label>
+                        <textarea id="nueva-v-desc" rows="4" placeholder="Describe las responsabilidades..."></textarea>
+                    </div>
+                    <div style="display:flex; gap:10px;">
+                        <div class="form-group" style="flex:1;">
+                            <label>Horario *</label>
+                            <select id="nueva-v-horario">
+                                <option value="Tiempo Completo (L-V 9:00 - 18:00)">Tiempo Completo (L-V 9:00 - 18:00)</option>
+                                <option value="Medio Tiempo (L-V 9:00 - 13:00)">Medio Tiempo Matutino</option>
+                                <option value="Medio Tiempo (L-V 14:00 - 18:00)">Medio Tiempo Vespertino</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="flex:1; align-items: center; display: flex;">
+                            <input type="checkbox" id="nueva-v-remoto" onchange="toggleDireccionVacante()">
+                            <label for="nueva-v-remoto" style="margin:0; font-size:14px; cursor:pointer;">Es un puesto Remoto</label>
+                        </div>
+                    </div>
+                    <div class="form-group" id="grupo-localidad">
+                        <label>Localidad (Ciudad, Estado) *</label>
+                        <input type="text" id="nueva-v-loc" placeholder="Ej. Los Mochis, Sinaloa" list="lista-localidades-crear">
+                        <datalist id="lista-localidades-crear">
+                            <option value="Los Mochis, Sinaloa"></option>
+                            <option value="Culiacán, Sinaloa"></option>
+                            <option value="Mazatlán, Sinaloa"></option>
+                            <option value="Guasave, Sinaloa"></option>
+                        </datalist>
+                    </div>
+                    <div class="form-group" id="grupo-direccion">
+                        <label>Dirección exacta *</label>
+                        <input type="text" id="nueva-v-dir" placeholder="Para mostrar en el mapa (Ej. Blvd Rosales 100, Centro)">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Habilidades Requeridas *</label>
+                        <div class="multi-select-container" id="multi-nueva-v-hab">
+                            <div class="multi-select-header" onclick="toggleMultiSelect('dropdown-nueva-v-hab')" style="height: 40px;">
+                                <span id="label-nueva-v-hab">Seleccionar habilidades...</span>
+                                <span>▼</span>
+                            </div>
+                            <div class="multi-select-dropdown" id="dropdown-nueva-v-hab"></div>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-primary" onclick="guardarNuevaVacante()" style="width:100%; margin-top: 10px;">Publicar Vacante</button>
+                </div>
+            </div>
+
+            <div id="empresa-postulaciones" style="display:none;">
+                <p style="color:#666; font-size:14px; margin-bottom:15px;">Evalúa a los candidatos postulados y actualiza el estatus de su proceso de selección.</p>
+                <div id="lista-postulaciones-empresa"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODALES -->
+    <div class="modal" id="perfil-publico-modal">
+        <div class="modal-content" style="position: relative;">
+            <button class="close-btn" onclick="cerrarPerfilPublico()">X</button>
+            <div id="contenido-perfil-publico"></div>
+        </div>
+    </div>
+
+    <div class="modal" id="vacante-modal">
+        <div class="modal-content" style="position: relative; text-align: left;">
+            <button class="close-btn" onclick="cerrarVacanteModal()">X</button>
+            <div id="contenido-vacante"></div>
+        </div>
+    </div>
+
+    <div class="modal" id="pdf-modal">
+        <div class="modal-content">
+            <button class="close-btn" onclick="cerrarModalCV()">X</button>
+            <iframe id="pdf-iframe" src="" allowfullscreen></iframe>
+        </div>
+    </div>
+
+    <div class="modal" id="login-modal">
+        <div class="modal-content" style="width:400px;">
+            <h2>Iniciar Sesión</h2>
+            <div class="form-group"><input type="text" id="login-user" placeholder="Usuario"></div>
+            <div class="form-group"><input type="password" id="login-pass" placeholder="Contraseña"></div>
+            <button class="btn btn-primary" style="width:100%;" onclick="procesarLogin()">Entrar</button>
+            <button class="btn" style="width:100%; margin-top:5px;" onclick="cerrarLogin()">Cancelar</button>
+        </div>
+    </div>
+
+    <div class="modal" id="registro-modal">
+        <div class="modal-content" style="width: 450px;">
+            <h2>Crear Cuenta</h2>
+            <div class="reg-tabs">
+                <div class="reg-tab active" id="tab-btn-estudiante" onclick="cambiarTabRegistro('estudiante')">Estudiante</div>
+                <div class="reg-tab" id="tab-btn-empresa" onclick="cambiarTabRegistro('empresa')">Empresa</div>
+            </div>
+
+            <div id="form-reg-estudiante">
+                <div class="form-group"><label>Nombre(s) *</label><input type="text" id="reg-nombre" placeholder="Solo letras" oninput="validarSoloLetras(this)"></div>
+                <div class="form-group"><label>Apellido Paterno *</label><input type="text" id="reg-appat" placeholder="Solo letras" oninput="validarSoloLetras(this)"></div>
+                <div class="form-group"><label>Apellido Materno (Opcional)</label><input type="text" id="reg-apmat" placeholder="Solo letras" oninput="validarSoloLetras(this)"></div>
+                <div style="display:flex; gap:10px; margin-bottom:15px;">
+                    <div class="form-group" style="flex:1; margin:0;">
+                        <label>Fecha de Nacimiento *</label>
+                        <div style="display:flex; gap:5px;">
+                            <select id="reg-dia" style="flex:1;"><option value="">Día</option></select>
+                            <select id="reg-mes" style="flex:2;">
+                                <option value="">Mes</option>
+                                <option value="01">Enero</option><option value="02">Febrero</option>
+                                <option value="03">Marzo</option><option value="04">Abril</option>
+                                <option value="05">Mayo</option><option value="06">Junio</option>
+                                <option value="07">Julio</option><option value="08">Agosto</option>
+                                <option value="09">Septiembre</option><option value="10">Octubre</option>
+                                <option value="11">Noviembre</option><option value="12">Diciembre</option>
+                            </select>
+                            <select id="reg-anio" style="flex:1;"><option value="">Año</option></select>
+                        </div>
+                    </div>
+                    <div class="form-group" style="flex:1; margin:0;">
+                        <label>Género *</label>
+                        <select id="reg-genero">
+                            <option value="">Selecciona...</option>
+                            <option value="Hombre">Hombre</option>
+                            <option value="Mujer">Mujer</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Nombre de Usuario *</label>
+                    <div style="display:flex; gap:10px;">
+                        <input type="text" id="reg-user-est" placeholder="Ej. juan.perez" style="flex:1;">
+                        <button class="btn btn-secondary" onclick="generarUsername()" style="padding: 10px;">Auto</button>
+                    </div>
+                    <div id="sugerencias-user" style="font-size:12px; color:var(--aws-red); margin-top:5px;"></div>
+                </div>
+            </div>
+
+            <div id="form-reg-empresa" style="display:none;">
+                <div class="form-group"><label>Nombre de la Empresa *</label><input type="text" id="reg-empresa-nombre" placeholder="Ej. Tech Solutions"></div>
+                <div class="form-group"><label>Nombre de Usuario (Contacto) *</label><input type="text" id="reg-user-emp" placeholder="Ej. techsol_rh"></div>
+            </div>
+
+            <div class="form-group" style="margin-top:15px;">
+                <label>Contraseña *</label>
+                <input type="password" id="reg-pass" maxlength="32" oninput="verificarPassword()" placeholder="8-32 caracteres">
+                <ul class="pass-checklist">
+                    <li id="req-len">8-32 caracteres</li>
+                    <li id="req-upper">Una Mayúscula</li>
+                    <li id="req-lower">Una Minúscula</li>
+                    <li id="req-num">Un Número</li>
+                    <li id="req-spec">Un Carácter Especial</li>
+                </ul>
+            </div>
+
+            <div style="display:flex; gap:10px; margin-top:20px;">
+                <button class="btn btn-primary" style="flex:1;" onclick="procesarRegistro()">Registrarse</button>
+                <button class="btn" style="flex:1; background:#ccc; color:#333;" onclick="cerrarRegistro()">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        Servidor Web AWS EC2 <br> <strong>Instancia ID: <span id="hostname">Cargando...</span></strong>
+    </footer>
+
+    <!-- Scripts propios -->
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

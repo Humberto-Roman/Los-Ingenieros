@@ -1,0 +1,20 @@
+# 1. Imagen base oficial y ligera (Python 3.11 en Alpine)
+FROM python:3.11-slim
+
+# 2. Establecer el directorio de trabajo dentro del contenedor
+WORKDIR /app
+
+# 3. Copiar SOLO el archivo de dependencias primero (Orden de capas)
+COPY requirements.txt .
+
+# 4. Instalar dependencias (Se cachea si requirements.txt no cambia)
+RUN pip install --no-cache-dir -r requirements.txt
+
+# 5. Copiar el resto del código y los archivos estáticos
+COPY . .
+
+# 6. Exponer el puerto en el que correrá la app
+EXPOSE 5000
+
+# 7. Comando para ejecutar la aplicación usando Gunicorn (producción)
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "app:app"]
